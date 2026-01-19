@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ShoppingCart, Plus, Trash2, X, Package, Edit2, Check, Search, 
   Lightbulb, ImageIcon, CheckCircle2, Calendar, History, Loader2,
-  ArrowRight, TrendingDown
+  ArrowRight, TrendingDown, Square, CheckSquare
 } from 'lucide-react';
 import { 
   useSelectBasket, 
@@ -14,6 +14,7 @@ import {
   useRemoveItem,
   useCheckout,
   useRecentOrders,
+  useToggleItemPurchased,
   basketKeys,
 } from '../api/hooks';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,6 +39,7 @@ export default function CartDetail() {
   const updateQuantityMutation = useUpdateQuantity();
   const removeItemMutation = useRemoveItem();
   const checkoutMutation = useCheckout();
+  const toggleItemPurchasedMutation = useToggleItemPurchased();
 
   const refetchBasket = () => {
     if (cartId) {
@@ -191,6 +193,20 @@ export default function CartDetail() {
     }
   };
 
+  const handleTogglePurchased = async (item: BasketItem) => {
+    if (!cartId) return;
+
+    try {
+      await toggleItemPurchasedMutation.mutateAsync({
+        productId: item.productId,
+        cartId,
+        purchased: !item.purchased,
+      });
+    } catch (err) {
+      console.error('Failed to toggle item purchase status:', err);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString(undefined, { 
       year: 'numeric', 
@@ -228,6 +244,11 @@ export default function CartDetail() {
 
   const hasSuggestions = suggestions.length > 0;
   const showSuggestions = !isEmpty && hasSuggestions;
+
+  const purchasedItems = currentItems.filter(item => item.purchased);
+  const unpurchasedItems = currentItems.filter(item => !item.purchased);
+  const totalPurchased = purchasedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const totalRemaining = unpurchasedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -306,37 +327,74 @@ export default function CartDetail() {
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    {currentItems.map((item, index) => {
-                      const hasCheaperOption = !!item.lowerPriceItem;
-                      return (
-                        <div
-                          key={`cart-item-${item.productId}-${index}`}
-                          className={`flex items-center gap-4 p-4 rounded-lg transition-colors ${
-                            hasCheaperOption 
-                              ? 'bg-yellow-50 border border-yellow-200' 
-                              : 'bg-gray-50 hover:bg-gray-100'
-                          }`}
-                        >
-                          {/* Product Image */}
-                          <div className="w-12 h-12 flex-shrink-0 rounded-lg bg-gray-200 flex items-center justify-center">
-                            <ImageIcon className="h-6 w-6 text-gray-400" />
+                    <div className="space-y-6">
+                      {/* Progress Summary */}
+                      {totalItems > 0 && (
+                          <div className="bg-gray-50 rounded-lg p-4">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-sm font-medium text-gray-700">
+                                {t('carts.progress')}: {purchasedItems.length} / {totalItems} {t('carts.items')}
+                              </span>
+                              <span className="text-sm text-gray-500">
+                                {Math.round((purchasedItems.length / totalItems) * 100)}%
+                              </span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-2">
+                              <div
+                                  className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                                  style={{ width: `${(purchasedItems.length / totalItems) * 100}%` }}
+                              />
+                            </div>
                           </div>
+                      )}
 
-                          {/* Product Info */}
-                          <div className="flex-1 min-w-0">
-                            <h4 className="font-medium text-gray-900">{item.productName}</h4>
-                            <p className="text-sm text-gray-500">
-                              {item.storeName} • {item.price.toFixed(2)} лв
-                            </p>
-                            {hasCheaperOption && (
-                              <p className="text-xs text-yellow-700 mt-1 flex items-center gap-1">
-                                <TrendingDown className="h-3 w-3" />
-                                {t('carts.cheaperAt')} {item.lowerPriceItem!.storeName}: {item.lowerPriceItem!.price.toFixed(2)} лв
-                              </p>
-                            )}
-                          </div>
+                      {/* Unpurchased Items */}
+                      {unpurchasedItems.length > 0 && (
+                          <div>
+                            <h3 className="text-lg font-medium text-gray-900 mb-3 flex items-center gap-2">
+                              <Square className="h-5 w-5 text-gray-400" />
+                              {t('carts.toBuy')} ({unpurchasedItems.length})
+                            </h3>
+                            <div className="space-y-3">
+                              {unpurchasedItems.map((item, index) => {
+                                const hasCheaperOption = !!item.lowerPriceItem;
+                                return (
+                                    <div
+                                        key={`unpurchased-item-${item.productId}-${index}`}
+                                        className={`flex items-center gap-4 p-4 rounded-lg transition-colors ${
+                                            hasCheaperOption
+                                                ? 'bg-yellow-50 border border-yellow-200'
+                                                : 'bg-gray-50 hover:bg-gray-100'
+                                        }`}
+                                    >
+                                      {/* Checkbox */}
+                                      <button
+                                          onClick={() => handleTogglePurchased(item)}
+                                          disabled={toggleItemPurchasedMutation.isPending}
+                                          className="flex-shrink-0 p-1 hover:bg-gray-200 rounded transition-colors"
+                                          title={t('carts.markAsBought')}
+                                      >
+                                        <Square className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                                      </button>
 
+                                      {/* Product Image */}
+                                      <div className="w-12 h-12 flex-shrink-0 rounded-lg bg-gray-200 flex items-center justify-center">
+                                        <ImageIcon className="h-6 w-6 text-gray-400" />
+                                      </div>
+
+                                      {/* Product Info */}
+                                      <div className="flex-1 min-w-0">
+                                        <h4 className="font-medium text-gray-900">{item.productName}</h4>
+                                        <p className="text-sm text-gray-500">
+                                          {item.storeName} • {item.price.toFixed(2)} лв
+                                        </p>
+                                        {hasCheaperOption && (
+                                            <p className="text-xs text-yellow-700 mt-1 flex items-center gap-1">
+                                              <TrendingDown className="h-3 w-3" />
+                                              {t('carts.cheaperAt')} {item.lowerPriceItem!.storeName}: {item.lowerPriceItem!.price.toFixed(2)} лв
+                                            </p>
+                                        )}
+                                      </div>
                           {/* Quantity Controls */}
                           {isEditMode ? (
                             <div className="flex items-center gap-2">
@@ -364,61 +422,133 @@ export default function CartDetail() {
                               </button>
                             </div>
                           ) : (
-                            <>
-                              <span className="text-gray-600">x{item.quantity}</span>
-                              <span className="font-medium text-gray-900 w-20 text-right">
-                                {(item.price * item.quantity).toFixed(2)} лв
-                              </span>
-                            </>
+                              <>
+                                <span className="text-gray-600">x{item.quantity}</span>
+                                <span className="font-medium text-gray-900 w-20 text-right">
+                                          {(item.price * item.quantity).toFixed(2)} лв
+                                        </span>
+                              </>
                           )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                                    </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                      )}
+
+                      {/* Purchased Items */}
+                      {purchasedItems.length > 0 && (
+                          <div>
+                            <h3 className="text-lg font-medium text-gray-900 mb-3 flex items-center gap-2">
+                              <CheckSquare className="h-5 w-5 text-green-500" />
+                              {t('carts.bought')} ({purchasedItems.length})
+                            </h3>
+                            <div className="space-y-3">
+                              {purchasedItems.map((item, index) => (
+                                  <div
+                                      key={`purchased-item-${item.productId}-${index}`}
+                                      className="flex items-center gap-4 p-4 rounded-lg bg-green-50 border border-green-200 opacity-75"
+                                  >
+                                    {/* Checkbox */}
+                                    <button
+                                        onClick={() => handleTogglePurchased(item)}
+                                        disabled={toggleItemPurchasedMutation.isPending}
+                                        className="flex-shrink-0 p-1 hover:bg-green-100 rounded transition-colors"
+                                        title={t('carts.markAsNotBought')}
+                                    >
+                                      <CheckSquare className="h-5 w-5 text-green-500 hover:text-green-600" />
+                                    </button>
+
+                                    {/* Product Image */}
+                                    <div className="w-12 h-12 flex-shrink-0 rounded-lg bg-gray-200 flex items-center justify-center">
+                                      <ImageIcon className="h-6 w-6 text-gray-400" />
+                                    </div>
+
+                                    {/* Product Info */}
+                                    <div className="flex-1 min-w-0">
+                                      <h4 className="font-medium text-gray-700 line-through">{item.productName}</h4>
+                                      <p className="text-sm text-gray-500">
+                                        {item.storeName} • {item.price.toFixed(2)} лв
+                                      </p>
+                                    </div>
+
+                                    {/* Quantity and Price */}
+                                    <span className="text-gray-500">x{item.quantity}</span>
+                                    <span className="font-medium text-gray-700 w-20 text-right line-through">
+                                    {(item.price * item.quantity).toFixed(2)} лв
+                                  </span>
+                                  </div>
+                              ))}
+                            </div>
+                          </div>
+                      )}
+                    </div>
                 )}
 
                 {/* Total & Actions */}
                 {!isEmpty && (
-                  <div className="mt-6 pt-6 border-t border-gray-200">
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="text-lg font-medium text-gray-700">{t('carts.total')}</span>
-                      <span className="text-2xl font-bold text-gray-900">{totalPrice.toFixed(2)} лв</span>
+                    <div className="mt-6 pt-6 border-t border-gray-200">
+                      {/* Show breakdown if there are purchased items */}
+                      {purchasedItems.length > 0 && unpurchasedItems.length > 0 && (
+                          <div className="space-y-2 mb-4 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">{t('carts.remaining')}:</span>
+                              <span className="text-gray-900">{totalRemaining.toFixed(2)} лв</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-green-600">{t('carts.purchased')}:</span>
+                              <span className="text-green-600 line-through">{totalPurchased.toFixed(2)} лв</span>
+                            </div>
+                            <div className="border-t pt-2">
+                              <div className="flex justify-between font-medium">
+                                <span className="text-gray-700">{t('carts.originalTotal')}:</span>
+                                <span className="text-gray-900">{totalPrice.toFixed(2)} лв</span>
+                              </div>
+                            </div>
+                          </div>
+                      )}
+
+                      {purchasedItems.length === 0 && (
+                          <div className="flex justify-between items-center mb-2">
+                            <span className="text-lg font-medium text-gray-700">{t('carts.total')}</span>
+                            <span className="text-2xl font-bold text-gray-900">{totalPrice.toFixed(2)} лв</span>
+                          </div>
+                      )}
+
+                      {hasSuggestions && totalPotentialSavings > 0 && (
+                          <div className="flex justify-between items-center mb-4 text-sm">
+                            <span className="text-green-600 flex items-center gap-1">
+                              <TrendingDown className="h-4 w-4" />
+                              {t('carts.totalSavings')}
+                            </span>
+                            <span className="text-green-600 font-medium">
+                              -{totalPotentialSavings.toFixed(2)} лв ({totalFromSuggestions.toFixed(2)} лв)
+                            </span>
+                          </div>
+                      )}
+
+                      {!isEditMode && (
+                          <div className="flex flex-col sm:flex-row gap-3">
+                            <button
+                                onClick={() => navigate('/carts')}
+                                className="flex-1 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors"
+                            >
+                              {t('carts.saveAndBack')}
+                            </button>
+                            <button
+                                onClick={handleCheckout}
+                                disabled={checkoutMutation.isPending}
+                                className="flex-1 py-3 bg-green-500 text-white font-medium rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
+                            >
+                              {checkoutMutation.isPending ? (
+                                  <Loader2 className="h-5 w-5 animate-spin mx-auto" />
+                              ) : (
+                                  t('carts.moveToHistory')
+                              )}
+                            </button>
+                          </div>
+                      )}
                     </div>
-                    
-                    {hasSuggestions && totalPotentialSavings > 0 && (
-                      <div className="flex justify-between items-center mb-4 text-sm">
-                        <span className="text-green-600 flex items-center gap-1">
-                          <TrendingDown className="h-4 w-4" />
-                          {t('carts.totalSavings')}
-                        </span>
-                        <span className="text-green-600 font-medium">
-                          -{totalPotentialSavings.toFixed(2)} лв ({totalFromSuggestions.toFixed(2)} лв)
-                        </span>
-                      </div>
-                    )}
-                    
-                    {!isEditMode && (
-                      <div className="flex flex-col sm:flex-row gap-3">
-                        <button
-                          onClick={() => navigate('/carts')}
-                          className="flex-1 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors"
-                        >
-                          {t('carts.saveAndBack')}
-                        </button>
-                        <button
-                          onClick={handleCheckout}
-                          disabled={checkoutMutation.isPending}
-                          className="flex-1 py-3 bg-green-500 text-white font-medium rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
-                        >
-                          {checkoutMutation.isPending ? (
-                            <Loader2 className="h-5 w-5 animate-spin mx-auto" />
-                          ) : (
-                            t('carts.moveToHistory')
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
                 )}
               </div>
             </div>

@@ -158,3 +158,22 @@ export const useJoinCart = () => {
     },
   });
 };
+
+export const useToggleItemPurchased = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+                   productId,
+                   cartId,
+                   purchased,
+                 }: {
+      productId: string;
+      cartId: string;
+      purchased: boolean;
+    }) => basketService.toggleItemPurchased(productId, cartId, purchased),
+    onSuccess: (data, variables) => {
+      updateBasketCache(queryClient, variables.cartId, data);
+    },
+  });
+};

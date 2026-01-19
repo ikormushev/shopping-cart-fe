@@ -106,6 +106,21 @@ export const basketService = {
     );
     return response.data;
   },
+
+  toggleItemPurchased: async (
+      productId: string,
+      cartId: string,
+      purchased: boolean
+  ): Promise<ShoppingBasketDto> => {
+    const response = await apiClient.patch<ShoppingBasketDto>(
+        `${BASKET_BASE_PATH}/toggle-purchased`,
+        null,
+        {
+          params: { productId, cartId, purchased },
+        }
+    );
+    return response.data;
+  },
 };
 
 export default basketService;
