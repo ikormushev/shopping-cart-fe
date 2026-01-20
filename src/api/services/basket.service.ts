@@ -111,7 +111,6 @@ export const basketService = {
     itemId: string,
     checked: boolean
   ): Promise<void> => {
-    console.log(checked)
     await apiClient.patch(
       `${BASKET_BASE_PATH}/item/${itemId}/check`,
       null,
