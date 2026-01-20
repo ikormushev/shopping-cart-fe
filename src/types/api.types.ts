@@ -77,6 +77,7 @@ export interface BasketItem {
   storeName: string;
   price: number;
   lowerPriceItem?: PriceComparisonDto | null;
+  checked?: boolean;
 }
 
 export interface ShoppingBasketDto {

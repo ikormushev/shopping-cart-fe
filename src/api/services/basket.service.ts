@@ -106,6 +106,39 @@ export const basketService = {
     );
     return response.data;
   },
+
+  toggleItemChecked: async (
+    itemId: string,
+    checked: boolean
+  ): Promise<void> => {
+    await apiClient.patch(
+      `${BASKET_BASE_PATH}/item/${itemId}/check`,
+      null,
+      {
+        params: { checked },
+      }
+    );
+  },
+
+  checkAllItems: async (
+    basketId: string,
+    checked: boolean
+  ): Promise<void> => {
+    await apiClient.patch(
+      `${BASKET_BASE_PATH}/${basketId}/check-all`,
+      null,
+      {
+        params: { checked },
+      }
+    );
+  },
+
+  getCheckedItems: async (): Promise<BasketItemEntity[]> => {
+    const response = await apiClient.get<BasketItemEntity[]>(
+      `${BASKET_BASE_PATH}/checked-items`
+    );
+    return response.data;
+  },
 };
 
 export default basketService;

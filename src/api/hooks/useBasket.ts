@@ -158,3 +158,46 @@ export const useJoinCart = () => {
     },
   });
 };
+
+export const useToggleItemChecked = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      checked,
+      cartId
+    }: {
+      itemId: string;
+      checked: boolean;
+      cartId: string;
+    }) => basketService.toggleItemChecked(itemId, checked),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: basketKeys.detail(variables.cartId) });
+    },
+  });
+};
+
+export const useCheckAllItems = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: ({
+      basketId,
+      checked,
+    }: {
+      basketId: string;
+      checked: boolean;
+    }) => basketService.checkAllItems(basketId, checked),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: basketKeys.detail(variables.basketId) });
+    },
+  });
+};
+
+export const useGetCheckedItems = () => {
+  return useQuery({
+    queryKey: [...basketKeys.all, 'checked-items'] as const,
+    queryFn: () => basketService.getCheckedItems(),
+  });
+};
