@@ -102,7 +102,11 @@
     "itemsToAdd": "Артикули за добавяне",
     "inCart": "В количката",
     "alreadyAdded": "Вече добавени",
-    "availableProducts": "Налични продукти"
+    "availableProducts": "Налични продукти",
+    "checkAll": "Избери всички",
+    "uncheckAll": "Отмени всички",
+    "selected": "избрани",
+    "checkedTotal": "Избрана сума"
   },
   "auth": {
     "login": "Вход",

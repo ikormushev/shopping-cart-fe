@@ -11,6 +11,9 @@ export {
   useUpdateQuantity,
   useRemoveItem,
   useJoinCart,
+  useToggleItemChecked,
+  useCheckAllItems,
+  useGetCheckedItems,
   basketKeys,
 } from './useBasket';
 

@@ -102,7 +102,11 @@
     "itemsToAdd": "Items to add",
     "inCart": "In cart",
     "alreadyAdded": "Already added",
-    "availableProducts": "Available products"
+    "availableProducts": "Available products",
+    "checkAll": "Select All",
+    "uncheckAll": "Deselect All",
+    "selected": "selected",
+    "checkedTotal": "Selected Total"
   },
   "auth": {
     "login": "Login",

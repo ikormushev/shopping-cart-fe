@@ -15,6 +15,8 @@ import {
   useCheckout,
   useRecentOrders,
   basketKeys,
+  useToggleItemChecked,
+  useCheckAllItems,
 } from '../api/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ProductResponseDTO, BasketItem, PriceComparisonDto } from '../types/api.types';
@@ -38,6 +40,8 @@ export default function CartDetail() {
   const updateQuantityMutation = useUpdateQuantity();
   const removeItemMutation = useRemoveItem();
   const checkoutMutation = useCheckout();
+  const toggleItemCheckedMutation = useToggleItemChecked();
+  const checkAllItemsMutation = useCheckAllItems();
 
   const refetchBasket = () => {
     if (cartId) {
@@ -58,6 +62,11 @@ export default function CartDetail() {
   const totalItems = currentItems.reduce((sum, item) => sum + item.quantity, 0);
   const totalPrice = currentBasket?.total || 0;
   const totalFromSuggestions = currentBasket?.totalFromSuggestions || totalPrice;
+
+  const checkedItems = currentItems.filter(item => item.checked);
+  const allItemsChecked = currentItems.length > 0 && checkedItems.length === currentItems.length;
+  const someItemsChecked = checkedItems.length > 0 && !allItemsChecked;
+  const checkedTotal = checkedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
   const suggestions = useMemo<Suggestion[]>(() => {
     return currentItems
@@ -191,6 +200,24 @@ export default function CartDetail() {
     }
   };
 
+  const handleToggleItemChecked = async (itemId: string, checked: boolean) => {
+    if (!cartId) return;
+    try {
+      await toggleItemCheckedMutation.mutateAsync({ itemId, checked, cartId });
+    } catch (err) {
+      console.error('Failed to toggle item checked:', err);
+    }
+  };
+
+  const handleCheckAllItems = async (checked: boolean) => {
+    if (!cartId) return;
+    try {
+      await checkAllItemsMutation.mutateAsync({ basketId: cartId, checked });
+    } catch (err) {
+      console.error('Failed to check all items:', err);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString(undefined, { 
       year: 'numeric', 
@@ -306,75 +333,116 @@ export default function CartDetail() {
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    {currentItems.map((item, index) => {
-                      const hasCheaperOption = !!item.lowerPriceItem;
-                      return (
-                        <div
-                          key={`cart-item-${item.productId}-${index}`}
-                          className={`flex items-center gap-4 p-4 rounded-lg transition-colors ${
-                            hasCheaperOption 
-                              ? 'bg-yellow-50 border border-yellow-200' 
-                              : 'bg-gray-50 hover:bg-gray-100'
-                          }`}
-                        >
-                          {/* Product Image */}
-                          <div className="w-12 h-12 flex-shrink-0 rounded-lg bg-gray-200 flex items-center justify-center">
-                            <ImageIcon className="h-6 w-6 text-gray-400" />
-                          </div>
+                  <>
+                    {/* Check All Header */}
+                    {!isEditMode && (
+                      <div className="flex items-center gap-3 p-3 mb-3 bg-gray-100 rounded-lg">
+                        <input
+                          type="checkbox"
+                          checked={allItemsChecked}
+                          ref={(input) => {
+                            if (input) {
+                              input.indeterminate = someItemsChecked;
+                            }
+                          }}
+                          onChange={(e) => handleCheckAllItems(e.target.checked)}
+                          disabled={checkAllItemsMutation.isPending}
+                          className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500 cursor-pointer"
+                        />
+                        <span className="text-sm font-medium text-gray-700">
+                          {allItemsChecked ? t('carts.uncheckAll') : t('carts.checkAll')}
+                        </span>
+                        {checkedItems.length > 0 && (
+                          <span className="text-sm text-gray-500">
+                            ({checkedItems.length} {t('carts.selected')})
+                          </span>
+                        )}
+                      </div>
+                    )}
 
-                          {/* Product Info */}
-                          <div className="flex-1 min-w-0">
-                            <h4 className="font-medium text-gray-900">{item.productName}</h4>
-                            <p className="text-sm text-gray-500">
-                              {item.storeName} • {item.price.toFixed(2)} лв
-                            </p>
-                            {hasCheaperOption && (
-                              <p className="text-xs text-yellow-700 mt-1 flex items-center gap-1">
-                                <TrendingDown className="h-3 w-3" />
-                                {t('carts.cheaperAt')} {item.lowerPriceItem!.storeName}: {item.lowerPriceItem!.price.toFixed(2)} лв
+                    <div className="space-y-3">
+                      {currentItems.map((item, index) => {
+                        const hasCheaperOption = !!item.lowerPriceItem;
+                        return (
+                          <div
+                            key={`cart-item-${item.productId}-${index}`}
+                            className={`flex items-center gap-4 p-4 rounded-lg transition-colors ${
+                              hasCheaperOption 
+                                ? 'bg-yellow-50 border border-yellow-200' 
+                                : item.checked 
+                                  ? 'bg-primary-50 border border-primary-200'
+                                  : 'bg-gray-50 hover:bg-gray-100'
+                            }`}
+                          >
+                            {/* Checkbox */}
+                            {!isEditMode && (
+                              <input
+                                type="checkbox"
+                                checked={item.checked || false}
+                                onChange={(e) => handleToggleItemChecked(item.productId, e.target.checked)}
+                                disabled={toggleItemCheckedMutation.isPending}
+                                className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500 cursor-pointer"
+                              />
+                            )}
+
+                            {/* Product Image */}
+                            <div className="w-12 h-12 flex-shrink-0 rounded-lg bg-gray-200 flex items-center justify-center">
+                              <ImageIcon className="h-6 w-6 text-gray-400" />
+                            </div>
+
+                            {/* Product Info */}
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-medium text-gray-900">{item.productName}</h4>
+                              <p className="text-sm text-gray-500">
+                                {item.storeName} • {item.price.toFixed(2)} лв
                               </p>
+                              {hasCheaperOption && (
+                                <p className="text-xs text-yellow-700 mt-1 flex items-center gap-1">
+                                  <TrendingDown className="h-3 w-3" />
+                                  {t('carts.cheaperAt')} {item.lowerPriceItem!.storeName}: {item.lowerPriceItem!.price.toFixed(2)} лв
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Quantity Controls */}
+                            {isEditMode ? (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => handleUpdateQuantity(item, -1)}
+                                  disabled={item.quantity <= 1 || updateQuantityMutation.isPending}
+                                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-200 hover:bg-gray-300 transition-colors disabled:opacity-50"
+                                >
+                                  -
+                                </button>
+                                <span className="w-8 text-center font-medium">{item.quantity}</span>
+                                <button
+                                  onClick={() => handleUpdateQuantity(item, 1)}
+                                  disabled={updateQuantityMutation.isPending}
+                                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-200 hover:bg-gray-300 transition-colors"
+                                >
+                                  +
+                                </button>
+                                <button
+                                  onClick={() => handleRemoveItem(item.productId)}
+                                  disabled={removeItemMutation.isPending}
+                                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <span className="text-gray-600">x{item.quantity}</span>
+                                <span className="font-medium text-gray-900 w-20 text-right">
+                                  {(item.price * item.quantity).toFixed(2)} лв
+                                </span>
+                              </>
                             )}
                           </div>
-
-                          {/* Quantity Controls */}
-                          {isEditMode ? (
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => handleUpdateQuantity(item, -1)}
-                                disabled={item.quantity <= 1 || updateQuantityMutation.isPending}
-                                className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-200 hover:bg-gray-300 transition-colors disabled:opacity-50"
-                              >
-                                -
-                              </button>
-                              <span className="w-8 text-center font-medium">{item.quantity}</span>
-                              <button
-                                onClick={() => handleUpdateQuantity(item, 1)}
-                                disabled={updateQuantityMutation.isPending}
-                                className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-200 hover:bg-gray-300 transition-colors"
-                              >
-                                +
-                              </button>
-                              <button
-                                onClick={() => handleRemoveItem(item.productId)}
-                                disabled={removeItemMutation.isPending}
-                                className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              <span className="text-gray-600">x{item.quantity}</span>
-                              <span className="font-medium text-gray-900 w-20 text-right">
-                                {(item.price * item.quantity).toFixed(2)} лв
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
 
                 {/* Total & Actions */}
@@ -384,6 +452,18 @@ export default function CartDetail() {
                       <span className="text-lg font-medium text-gray-700">{t('carts.total')}</span>
                       <span className="text-2xl font-bold text-gray-900">{totalPrice.toFixed(2)} лв</span>
                     </div>
+                    
+                    {!isEditMode && checkedItems.length > 0 && (
+                      <div className="flex justify-between items-center mb-2 text-sm">
+                        <span className="text-primary-600 flex items-center gap-1">
+                          <CheckCircle2 className="h-4 w-4" />
+                          {t('carts.checkedTotal')} ({checkedItems.length} {t('carts.items')})
+                        </span>
+                        <span className="text-primary-600 font-medium">
+                          {checkedTotal.toFixed(2)} лв
+                        </span>
+                      </div>
+                    )}
                     
                     {hasSuggestions && totalPotentialSavings > 0 && (
                       <div className="flex justify-between items-center mb-4 text-sm">
@@ -407,13 +487,16 @@ export default function CartDetail() {
                         </button>
                         <button
                           onClick={handleCheckout}
-                          disabled={checkoutMutation.isPending}
-                          className="flex-1 py-3 bg-green-500 text-white font-medium rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
+                          disabled={checkoutMutation.isPending || checkedItems.length === 0}
+                          className="flex-1 py-3 bg-green-500 text-white font-medium rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {checkoutMutation.isPending ? (
                             <Loader2 className="h-5 w-5 animate-spin mx-auto" />
                           ) : (
-                            t('carts.moveToHistory')
+                            <>
+                              {t('carts.moveToHistory')}
+                              {checkedItems.length > 0 && ` (${checkedItems.length})`}
+                            </>
                           )}
                         </button>
                       </div>
